@@ -1,0 +1,87 @@
+// Copyright (c) FIRST and other WPILib contributors.
+// Open Source Software; you can modify and/or share it under the terms of
+// the WPILib BSD license file in the root directory of this project.
+
+package frc.robot.shooter;
+
+import static edu.wpi.first.units.Units.RotationsPerSecond;
+
+import com.ctre.phoenix6.BaseStatusSignal;
+import com.ctre.phoenix6.StatusSignal;
+import com.ctre.phoenix6.configs.TalonFXConfiguration;
+import com.ctre.phoenix6.hardware.TalonFX;
+import com.ctre.phoenix6.signals.StaticFeedforwardSignValue;
+import edu.wpi.first.units.measure.Angle;
+import edu.wpi.first.units.measure.AngularAcceleration;
+import edu.wpi.first.units.measure.AngularVelocity;
+import edu.wpi.first.units.measure.Current;
+import edu.wpi.first.units.measure.Temperature;
+import edu.wpi.first.units.measure.Voltage;
+
+public class ShooterIOTalonFX implements ShooterIO {
+  private final TalonFX shooter;
+
+  private StatusSignal<AngularVelocity> velocity;
+  private StatusSignal<AngularAcceleration> acceleration;
+  private StatusSignal<Current> statorCurrent;
+  private StatusSignal<Current> supplyCurrent;
+  private StatusSignal<Voltage> volts;
+  private StatusSignal<Angle> position;
+  private StatusSignal<Temperature> temp;
+
+  private double setpoint = 0.0;
+
+  public ShooterIOTalonFX(int id) {
+    shooter = new TalonFX(id);
+
+    
+
+    TalonFXConfiguration config = new TalonFXConfiguration();
+
+    config.Slot0.StaticFeedforwardSign = StaticFeedforwardSignValue.UseVelocitySign;
+
+    config.CurrentLimits.StatorCurrentLimitEnable = true;
+    config.CurrentLimits.StatorCurrentLimit = 80.0; // arbittury
+    config.CurrentLimits.SupplyCurrentLimitEnable = true;
+    config.CurrentLimits.SupplyCurrentLimit = 80.0; // arbittury
+
+    config.ClosedLoopRamps.VoltageClosedLoopRampPeriod = 0.1;
+
+
+    BaseStatusSignal.setUpdateFrequencyForAll(
+        50.0, acceleration, position, statorCurrent, supplyCurrent, temp, velocity, volts);
+
+    acceleration = shooter.getAcceleration();
+    position = shooter.getPosition();
+    statorCurrent = shooter.getStatorCurrent();
+    supplyCurrent = shooter.getSupplyCurrent();
+    temp = shooter.getDeviceTemp();
+    velocity = shooter.getVelocity();
+    volts = shooter.getMotorVoltage();
+
+    shooter.optimizeBusUtilization();
+  }
+
+  @Override
+  public void updateInputs(ShooterInputs inputs) {
+    BaseStatusSignal.refreshAll(
+        acceleration, position, statorCurrent, supplyCurrent, temp, velocity, volts);
+
+    inputs.velocity = velocity.getValueAsDouble();
+    inputs.appliedVoltage = volts.getValueAsDouble();
+    inputs.statorCurrent = statorCurrent.getValueAsDouble();
+    inputs.supplyCurrent = supplyCurrent.getValueAsDouble();
+    inputs.temp = temp.getValueAsDouble();
+    inputs.positionRadPerSec = position.getValueAsDouble();
+  }
+
+  @Override
+  public void setVelocity(AngularVelocity velocityRadPerSec) {
+    this.setpoint = velocityRadPerSec.in(RotationsPerSecond);
+  }
+
+  @Override
+  public void setVoltage(double volts) {
+    shooter.setVoltage(volts);
+  }
+}
