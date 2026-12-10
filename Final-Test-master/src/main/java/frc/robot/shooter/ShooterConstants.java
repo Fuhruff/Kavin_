@@ -11,9 +11,9 @@ import edu.wpi.first.units.measure.MomentOfInertia;
 /** Add your docs here. */
 public class ShooterConstants {
   public static class PID {
-    public static final double kP = 0.0;
+    public static final double kP = 0.006;
     public static final double kI = 0.0;
-    public static final double kD = 0.0;
+    public static final double kD = 0.004;
 
     public static final double cruiseVelocity = 5729.58 / 60;
     public static final double acceleration =

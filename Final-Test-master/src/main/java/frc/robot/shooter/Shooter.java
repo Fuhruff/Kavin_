@@ -10,8 +10,6 @@ import edu.wpi.first.wpilibj2.command.Commands;
 import edu.wpi.first.wpilibj2.command.SubsystemBase;
 import frc.robot.shooter.ShooterIO.ShooterInputs;
 
-import org.littletonrobotics.junction.Logger;
-
 public class Shooter extends SubsystemBase {
   private ShooterInputs[] inputs;
   private ShooterIO[] io;
@@ -44,22 +42,18 @@ public class Shooter extends SubsystemBase {
             })
         .finallyDo(
             () -> {
-              this.stopAll();
+              this.stop();
             });
   }
 
-  private void stopAll() {
+  private void stop() {
     for (int i = 0; i < io.length; i++) {
-      io[i].setVoltage(0.0);
+      io[i].setVoltage(0);
     }
   }
 
   @Override
-  public void periodic() {
-    for (int i = 0; i < io.length; i++) {
-      io[i].updateInputs(inputs[i]);
-      Logger.processInputs("Shooter" + i, inputs[i]);
-    }
-   
+  public void periodic() {   
   }
+
 }
