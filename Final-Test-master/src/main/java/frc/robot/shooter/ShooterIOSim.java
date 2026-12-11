@@ -1,47 +1,97 @@
-// Copyright (c) FIRST and other WPILib contributors.
-// Open Source Software; you can modify and/or share it under the terms of
-// the WPILib BSD license file in the root directory of this project.
-
 package frc.robot.shooter;
 
-import static edu.wpi.first.units.Units.KilogramSquareMeters;
-import static edu.wpi.first.units.Units.RotationsPerSecond;
+import static edu.wpi.first.units.Units.*;
 
+import edu.wpi.first.math.MathUtil;
+import edu.wpi.first.math.controller.PIDController;
 import edu.wpi.first.math.system.plant.DCMotor;
 import edu.wpi.first.math.system.plant.LinearSystemId;
 import edu.wpi.first.units.measure.AngularVelocity;
 import edu.wpi.first.wpilibj.simulation.FlywheelSim;
 
 public class ShooterIOSim implements ShooterIO {
-  private final FlywheelSim shooter;
 
-  public ShooterIOSim() {
-    shooter =
-        new FlywheelSim(
+    private final FlywheelSim shooter;
+
+    private final PIDController pid = new PIDController(
+        ShooterConstants.SimPID.kP,
+        ShooterConstants.SimPID.kI,
+        ShooterConstants.SimPID.kD
+    );
+
+    private double setpoint = 0.0;
+    private double position = 0.0;
+    private boolean closedLoop = false;
+
+    public ShooterIOSim() {
+
+        DCMotor motor = DCMotor.getKrakenX60(1);
+
+        shooter = new FlywheelSim(
             LinearSystemId.createFlywheelSystem(
-                DCMotor.getKrakenX60(1),
-                ShooterConstants.Mechanical.J.in(KilogramSquareMeters),
-                ShooterConstants.Mechanical.gearing),
-            DCMotor.getKrakenX60Foc(1));
-  }
+                motor,
+                ShooterConstants.Mechanical.J
+                    .in(KilogramSquareMeters),
+                ShooterConstants.Mechanical.gearing
+            ),
+            motor
+        );
+    }
 
+    @Override
+    public void updateInputs(ShooterInputs inputs) {
 
-  @Override
-  public void updateInputs(ShooterInputs inputs) {
-    shooter.update(0.02);
+        if (closedLoop) {
 
-    inputs.velocity = shooter.getAngularVelocity().in(RotationsPerSecond);
-    inputs.appliedVoltage = shooter.getInputVoltage();
-    inputs.statorCurrent = shooter.getCurrentDrawAmps();
-    inputs.positionRadPerSec = 0.0;
-  }
+            double velocity = shooter.getAngularVelocity()
+                .in(RotationsPerSecond);
 
-  @Override
-  public void setVoltage(double volts) {
-    shooter.setInputVoltage(volts);
-  }
+            double voltage = pid.calculate(
+                velocity,
+                setpoint
+            );
 
-  @Override
-  public void setVelocity(AngularVelocity velocityRadPerSec) {
-  }
+            shooter.setInputVoltage(
+                MathUtil.clamp(voltage, -12.0, 12.0)
+            );
+        }
+
+        shooter.update(0.02);
+
+        double velocity = shooter.getAngularVelocity()
+            .in(RotationsPerSecond);
+
+        position += velocity * 0.02;
+
+        inputs.velocity = velocity;
+        inputs.position = position;
+        inputs.appliedVoltage = shooter.getInputVoltage();
+        inputs.statorCurrent = Math.abs(
+            shooter.getCurrentDrawAmps()
+        );
+        inputs.setpoint = setpoint;
+    }
+
+    @Override
+    public void setVelocity(AngularVelocity velocity) {
+
+        setpoint = velocity.in(RotationsPerSecond);
+
+        if (!closedLoop) {
+            pid.reset();
+        }
+
+        closedLoop = true;
+    }
+
+    @Override
+    public void setVoltage(double volts) {
+
+        closedLoop = false;
+        setpoint = 0.0;
+
+        shooter.setInputVoltage(
+            MathUtil.clamp(volts, -12.0, 12.0)
+        );
+    }
 }
